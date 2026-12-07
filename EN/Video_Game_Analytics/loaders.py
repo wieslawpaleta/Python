@@ -1,0 +1,33 @@
+# File: loaders.py (الْمَلَفّ: loaders.py)
+import csv  # Bring in Python's built-in CSV reader (نِجِيب قَارِئ مَلَفَّات CSV الْمُدْمَج فِي بَايْثُون)
+import json  # Bring in Python's built-in JSON parser (نِجِيب مُحَلِّل مَلَفَّات JSON الْمُدْمَج فِي بَايْثُون)
+
+
+def load_csv_sessions(csv_path):  # Read session rows from a CSV file (نِقْرَا صُفُوف الْجَلَسَات مِن مَلَف CSV)
+    records = []  # Initialize empty list for rows (نِعْمَل قَايْمَة فَاضِيَة لِلصُّفُوف)
+    with open(csv_path, mode="r", encoding="utf-8", newline="") as file:  # Open CSV file safely (نِفْتَح مَلَف CSV بِأَمَان)
+        for row in csv.DictReader(file):  # Read rows as dicts by header name (نِقْرَا الصُّفُوف كَقَوَامِيس بِحَسَب أَسْمَاء الْأَعْمِدَة)
+            records.append((  # Append cleaned row tuple (نِضِيف صَفّ مُنَظَّم لِلْقَايْمَة)
+                row["session_id"].strip(),  # Clean session_id string (نِنَظَّف نَصّ رَقْم الْجَلْسَة)
+                row["player_name"].strip(),  # Clean player_name string (نِنَظَّف نَصّ اسْم اللَّاعِب)
+                row["game_title"].strip(),  # Clean game_title string (نِنَظَّف نَصّ اسْم اللُّعْبَة)
+                int(row["duration_minutes"]),  # Convert duration to int (نِحَوِّل الْمُدَّة لِرَقَم صَحِيح)
+                int(row["score"]),  # Convert score to int (نِحَوِّل النِّقَاط لِرَقَم صَحِيح)
+            ))  # Finish row tuple (نِقْفِل صَفّ الْبَيَانَات)
+    return records  # Return list of tuples (نِرَجَّع قَايْمَة الصُّفُوف)
+
+
+def load_json_sessions(json_path):  # Read session records from a JSON file (نِقْرَا سِجِلَّات الْجَلَسَات مِن مَلَف JSON)
+    with open(json_path, mode="r", encoding="utf-8") as file:  # Open JSON file safely (نِفْتَح مَلَف JSON بِأَمَان)
+        data = json.load(file)  # Parse JSON into Python objects (نِحَوِّل JSON لِكَايِنَات بَايْثُون)
+
+    records = []  # Initialize empty list for rows (نِعْمَل قَايْمَة فَاضِيَة لِلصُّفُوف)
+    for item in data:  # Loop through each JSON object (نِلِفّ عَلَى كُلّ عُنْصُر JSON)
+        records.append((  # Append cleaned row tuple (نِضِيف صَفّ مُنَظَّم لِلْقَايْمَة)
+            str(item["session_id"]).strip(),  # Clean session_id string (نِنَظَّف نَصّ رَقْم الْجَلْسَة)
+            str(item["player_name"]).strip(),  # Clean player_name string (نِنَظَّف نَصّ اسْم اللَّاعِب)
+            str(item["game_title"]).strip(),  # Clean game_title string (نِنَظَّف نَصّ اسْم اللُّعْبَة)
+            int(item["duration_minutes"]),  # Convert duration to int (نِحَوِّل الْمُدَّة لِرَقَم صَحِيح)
+            int(item["score"]),  # Convert score to int (نِحَوِّل النِّقَاط لِرَقَم صَحِيح)
+        ))  # Finish row tuple (نِقْفِل صَفّ الْبَيَانَات)
+    return records  # Return list of tuples (نِرَجَّع قَايْمَة الصُّفُوف)
