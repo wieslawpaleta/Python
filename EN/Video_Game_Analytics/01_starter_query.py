@@ -1,7 +1,8 @@
-import sqlite3  # Bring in Python's built-in SQLite tool so we can talk to a local database (نَجِيبُ أَدَاةَ إِسْ كْيُو إِل الْمُدْمَجَةَ فِي بَايْثُون عَشَان نِقْدِر نِتْكَلِّم مَع قَاعِدَة بَيَانَات مَحَلِّيَّة)
+# File: 01_starter_query.py (الْمَلَفّ: 01_starter_query.py)
+import sqlite3  # Bring in Python's built-in SQLite module (نِجِيب وَحْدَة SQLite الْمُدْمَجَة فِي بَايْثُون)
 
-conn = sqlite3.connect(":memory:")  # Create a temporary database in RAM that disappears when the script finishes (نِعْمَل قَاعِدَة بَيَانَات مُؤَقَّتَة فِي الذَّاكِرَة بِتِخْتَفِي لَمَّا الْكُود يِخْلَص)
-cursor = conn.cursor()  # Create a cursor object, which is like a remote control to send SQL commands (نِعْمَل كَائِن مُؤَشِّر زَيْ رِيمُوت كُنْتْرُول عَشَان نِبْعَت أَوَامِر إِسْ كْيُو إِل)
+conn = sqlite3.connect(":memory:")  # Create a temporary database in RAM (نِعْمَل قَاعِدَة بَيَانَات مُؤَقَّتَة فِي الرَّام)
+cursor = conn.cursor()  # Create a cursor to run SQL commands (نِعْمَل مُؤَشِّر عَشَان نِنَفِّذ أَوَامِر إِسْ كْيُو إِل)
 
 cursor.execute("""
 CREATE TABLE game_sessions (
@@ -11,20 +12,20 @@ CREATE TABLE game_sessions (
     duration_minutes INTEGER NOT NULL,
     score INTEGER NOT NULL
 )
-""")  # Run a SQL command to build a table for storing play sessions and scores (نِنَفِّذ أَمْر إِسْ كْيُو إِل لِبِنَاء جَدْوَل لِتَخْزِين جَلَسَات اللَّعِب وَالنِّقَاط)
+""")  # Create the game_sessions table (نِعْمَل جَدْوَل game_sessions)
 
 sample_sessions = [
     ("Liam", "Dungeon Rush", 45, 1200),
     ("Maya", "Dungeon Rush", 30, 950),
     ("Liam", "Star Kart", 20, 600),
     ("Zara", "Dungeon Rush", 60, 1850),
-]  # Prepare a list of fake play sessions to test our table (نِجَهِّز قَائِمَة جَلَسَات لَعِب تَجْرِيبِيَّة عَشَان نِخْتَبِر الْجَدْوَل)
+]  # Sample play sessions for testing (جَلَسَات لَعِب تَجْرِيبِيَّة لِلِاخْتِبَار)
 
 cursor.executemany(
     "INSERT INTO game_sessions (player_name, game_title, duration_minutes, score) VALUES (?, ?, ?, ?)",
     sample_sessions,
-)  # Insert all sample rows safely using placeholders (?) to prevent SQL injection (نِدَخِّل كُلّ صُفُوف التَّجْرِبَة بِأَمَان بِاسْتِخْدَام عَلَامَات الِاسْتِفْهَام عَشَان نِحْمِي الْقَاعِدَة)
-conn.commit()  # Save the inserted rows permanently into the current database connection (نِحْفَظ الصُّفُوف الَّلِي دَخَلَت بِشَكْل ثَابِت فِي الِاتِّصَال الْحَالِي لِقَاعِدَة الْبَيَانَات)
+)  # Insert all sample rows safely using placeholders (نِدَخِّل كُلّ صُفُوف التَّجْرِبَة بِأَمَان بِاسْتِخْدَام عَلَامَات الِاسْتِفْهَام)
+conn.commit()  # Save the inserted rows (نِحْفَظ الصُّفُوف الَّلِي دَخَلَت)
 
 query = """
 SELECT
@@ -34,12 +35,10 @@ SELECT
 FROM game_sessions
 GROUP BY game_title
 ORDER BY avg_score DESC
-"""  # Write a SQL query that groups sessions by game, counts them, and calculates average score (نِكْتِب اسْتِعْلَام إِسْ كْيُو إِل بِيِجَمَّع الْجَلَسَات حَسَب اللُّعْبَة وَيِعِدَّهَا وَيِحْسِب مُتَوَسِّط النِّقَاط)
+"""  # Query session count and average score per game (نِسْتَعْلِم عَن عَدَد الْجَلَسَات وَمُتَوَسِّط النِّقَاط لِكُلّ لُعْبَة)
 
-cursor.execute(query)  # Send the SELECT query to the database to run it (نِبْعَت اسْتِعْلَام الِاخْتِيَار لِقَاعِدَة الْبَيَانَات عَشَان يِتْنَفِّذ)
-rows = cursor.fetchall()  # Grab all resulting rows from the query back into Python (نِسْحَب كُلّ الصُّفُوف النَّاتِجَة مِن الِاسْتِعْلَام وَنِرَجَّعْهَا لِبَايْثُون)
+cursor.execute(query)  # Execute the SQL query (نِنَفِّذ اسْتِعْلَام إِسْ كْيُو إِل)
+for game_title, total_sessions, avg_score in cursor.fetchall():  # Loop through each result row (نِلِفّ عَلَى كُلّ صَفّ نَاتِج)
+    print(f"{game_title}: {total_sessions} sessions, avg score = {avg_score}")  # Print the summary line (نِطْبَع سَطْر الْمُلَخَّص)
 
-for game_title, total_sessions, avg_score in rows:  # Loop through each result tuple and unpack its three values (نِلِفّ عَلَى كُلّ نَتِيجَة وَنِفْصِل قِيَمْهَا التَّلَاتَة)
-    print(f"{game_title}: {total_sessions} sessions, avg score = {avg_score}")  # Print a clean summary line for each game (نِطْبَع سَطْر مُلَخَّص نَظِيف لِكُلّ لُعْبَة)
-
-conn.close()  # Close the database connection so resources are freed cleanly (نِقْفِل الِاتِّصَال بِقَاعِدَة الْبَيَانَات عَشَان تِتْفَضَّى الْمَوَارِد بِشَكْل سَلِيم)
+conn.close()  # Close the database connection (نِقْفِل الِاتِّصَال بِقَاعِدَة الْبَيَانَات)
