@@ -1,0 +1,16 @@
+[
+  {
+    "session_id": "S-301",
+    "player_name": "Liam",
+    "game_title": "Dungeon Rush",
+    "duration_minutes": 50,
+    "score": 1350
+  },
+  {
+    "session_id": "S-303",
+    "player_name": "Noor",
+    "game_title": "Star Kart",
+    "duration_minutes": 25,
+    "score": 700
+  }
+]
