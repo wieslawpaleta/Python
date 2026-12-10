@@ -12,6 +12,8 @@ JSON_PATH = BASE_DIR / "data" / "raw_events.json"  # Set path to raw JSON file i
 
 def init_tables(cursor):  # Create raw, staging, quarantine, and gold tables if they do not exist yet (نِعْمَل جَدَاوِل الْخَام وَالتَّجْهِيز وَالْعَزْل وَالذَّهَبِي لَو مِش مَوْجُودَة لِسَّه)
     cursor.executescript("""
+    pragme foreigns_keys = ON;
+
     CREATE TABLE IF NOT EXISTS raw_game_sessions (
         session_id TEXT,
         player_name TEXT,
@@ -35,6 +37,16 @@ def init_tables(cursor):  # Create raw, staging, quarantine, and gold tables if 
         duration_minutes INTEGER,
         score INTEGER,
         reject_reason TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS dim_players (
+        player_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        player_name TEXT NOT NULL UNIQUE
+    );
+
+    CREATE TABLE IF NOT EXISTS dim_games (
+        game_id INTEGER PRIMARY KEY AUYOINCREMENT,
+        game_title TEXT NOT NULL UNIQUE
     );
     """)  # Execute table creation statements safely across repeated runs (نِنَفِّذ أَوَامِر إِنْشَاء الْجَدَاوِل بِأَمَان مَع تَكْرَار التَّشْغِيل)
 
