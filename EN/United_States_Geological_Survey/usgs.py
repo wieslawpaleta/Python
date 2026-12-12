@@ -1,0 +1,33 @@
+import requests  # Fetch live data over HTTP. (اجْلِبْ بَيَانَاتٍ حَيَّةً عَبْرَ الْإِنْتَرْنِتِ.)
+import pandas as pd  # Organize records into a table. (نَظِّمِ السِّجِلَّاتِ فِي جَدْوَلٍ.)
+import plotly.express as px  # Build interactive charts and maps easily. (ابْنِ رُسُومًا بَيَانِيَّةً وَخَرَائِطَ تَفَاعُلِيَّةً بِسُهُولَةٍ.)
+
+url = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_month.geojson"  # USGS significant earthquakes feed URL. (رَابِطُ تَغْذِيَةِ الزَّلَازِلِ الْمُهِمَّةِ مِنْ هَيْئَةِ الْمَسْحِ الْجِيُولُوجِيِّ الْأَمْرِيكِيِّ.)
+data = requests.get(url).json()  # Download the feed and parse JSON into Python data. (حَمِّلِ التَّغْذِيَةَ وَحَوِّلْ نَصَّ جَايْسُون إِلَى بَيَانَاتِ بَايْثُون.)
+
+rows = []  # Start an empty list for our table rows. (ابْدَأْ قَائِمَةً فَارِغَةً لِصُفُوفِ الْجَدْوَلِ.)
+for feature in data["features"]:  # Go through every earthquake item. (مُرَّ عَلَى كُلِّ زِلْزَالٍ فِي الْقَائِمَةِ.)
+    props = feature["properties"]  # Read earthquake info like title and magnitude. (اقْرَأْ مَعْلُومَاتِ الزِّلْزَالِ مِثْلَ الْعُنْوَانِ وَالْقُوَّةِ.)
+    coords = feature["geometry"]["coordinates"]  # Read [lon, lat, depth]. (اقْرَأْ خَطَّ الطُّولِ وَخَطَّ الْعَرْضِ وَالْعُمْقَ.)
+    rows.append({  # Append one dictionary per earthquake. (أَضِفْ قَامُوسًا وَاحِدًا لِكُلِّ زِلْزَالٍ.)
+        "place": props["place"],  # Location text. (نَصُّ الْمَوْقِعِ.)
+        "magnitude": max(props["mag"] or 0, 0.1),  # Keep size positive so markers never vanish. (أَبْقِ الْحَجْمَ مُوجَبًا حَتَّى لَا تَخْتَفِيَ النِّقَاطُ.)
+        "longitude": coords[0],  # East-west position. (الْمَوْقِعُ شَرْقًا وَغَرْبًا.)
+        "latitude": coords[1],  # North-south position. (الْمَوْقِعُ شَمَالًا وَجَنُوبًا.)
+        "depth_km": coords[2],  # Depth in kilometers below surface. (الْعُمْقُ بِالْكِيلُومِتْرِ تَحْتَ السَّطْحِ.)
+    })  # Finish adding this row. (أَنْهِ إِضَافَةَ هَذَا الصَّفِّ.)
+
+df = pd.DataFrame(rows)  # Create the pandas DataFrame. (أَنْشِئْ جَدْوَلَ بَانْدَاس.)
+
+fig = px.scatter_geo(  # Create an interactive geographical scatter map. (أَنْشِئْ خَرِيطَةَ نِقَاطٍ جُغْرَافِيَّةً تَفَاعُلِيَّةً.)
+    df,  # Pass our DataFrame as the data source. (مَرِّرْ جَدْوَلَنَا كَمَصْدَرٍ لِلْبَيَانَاتِ.)
+    lat="latitude",  # Use the latitude column for north-south placement. (اسْتَخْدِمْ عَمُودَ خَطِّ الْعَرْضِ لِلتَّحْدِيدِ شَمَالًا وَجَنُوبًا.)
+    lon="longitude",  # Use the longitude column for east-west placement. (اسْتَخْدِمْ عَمُودَ خَطِّ الطُّولِ لِلتَّحْدِيدِ شَرْقًا وَغَرْبًا.)
+    size="magnitude",  # Make larger earthquakes draw bigger circles. (اجْعَلِ الزَّلَازِلَ الْأَكْبَرَ تَرْسُمُ دَوَائِرَ أَكْبَرَ.)
+    color="depth_km",  # Color each circle by its depth in kilometers. (لَوِّنْ كُلَّ دَائِرَةٍ حَسَبَ عُمْقِهَا بِالْكِيلُومِتْرِ.)
+    hover_name="place",  # Show the place name when hovering a dot. (أَظْهِرِ اسْمَ الْمَكَانِ عِنْدَ تَمْرِيرِ الْفَأْرَةِ فَوْقَ النُّقْطَةِ.)
+    projection="natural earth",  # Use the Natural Earth world map projection. (اسْتَخْدِمْ إِسْقَاطَ خَرِيطَةِ الْأَرْضِ الطَّبِيعِيِّ.)
+    title="Recent Significant Earthquakes (Size = Magnitude, Color = Depth km)",  # Set the chart title. (عَيِّنْ عُنْوَانَ الرَّسْمِ الْبَيَانِيِّ.)
+)  # Finish configuring the map. (أَنْهِ إِعْدَادَ الْخَرِيطَةِ.)
+
+fig.show()  # Open the interactive map in your browser or notebook. (افْتَحِ الْخَرِيطَةَ التَّفَاعُلِيَّةَ فِي الْمُتَصَفِّحِ أَوِ الدَّفْتَرِ.)
