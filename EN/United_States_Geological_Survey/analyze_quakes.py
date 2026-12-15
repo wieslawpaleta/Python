@@ -2,7 +2,7 @@ import requests  # Fetch data from URLs over the internet. (اجْلِبِ ال�
 import pandas as pd  # Organize earthquake data into tables. (نَظِّمْ بَيَانَاتِ الزَّلَازِلِ فِي جَدَاوِلَ.)
 import plotly.express as px  # Create the scatter map easily. (أَنْشِئْ خَرِيطَةَ النِّقَاطِ بِسُهُولَةٍ.)
 import plotly.graph_objects as go  # Overlay plate boundary lines on the map. (أَضِفْ خُطُوطَ حُدُودِ الصَّفَائِحِ فَوْقَ الْخَرِيطَةِ.)
-
+from plate_distance import add_distance_to_plate_edge
 
 def load_earthquakes(url: str) -> pd.DataFrame:  # Load and clean earthquake data from a USGS GeoJSON URL. (حَمِّلْ بَيَانَاتِ الزَّلَازِلِ وَنَظِّفْهَا مِنْ رَابِطِ جَايْسُون الْجُغْرَافِيِّ.)
     quakes_data = requests.get(url).json()  # Download the feed and parse JSON into Python data. (حَمِّلِ التَّغْذِيَةَ وَحَوِّلْ نَصَّ جَايْسُون إِلَى بَيَانَاتِ بَايْثُون.)
@@ -90,7 +90,10 @@ def plot_earthquake_map(  # Define a reusable function to plot earthquakes on a 
 
 if __name__ == "__main__":  # Run when executing this script directly. (شَغِّلْ عِنْدَ تَنْفِيذِ هَذَا الْمِلَفِّ مُبَاشَرَةً.)
     url = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_month.geojson"  # USGS past-30-day feed URL. (رَابِطُ تَغْذِيَةِ هَيْئَةِ الْمَسْحِ الْجِيُولُوجِيِّ الْأَمْرِيكِيِّ لِآخِرِ ثَلَاثِينَ يَوْمًا.)
+    plates_url = "https://raw.githubusercontent.com/fraxen/tectonicplates/master/GeoJSON/PB2002_boundaries.json"
     quakes_df = load_earthquakes(url)  # Load and clean earthquake data. (حَمِّلْ بَيَانَاتِ الزَّلَازِلِ وَنَظِّفْهَا.)
+    quakes_with_dist = add_distance_to_plate_edge(quakes_df, plates_url)
+    print(quakes_with_dist[["place", "magnitude", "distance_to_plate_km"]].head().round(2))
     zone_summary = summarize_depth_zones(quakes_df)  # Compute summary by depth zone. (احْسِبِ الْمُلَخَّصَ حَسَبَ نِطَاقِ الْعُمْقِ.)
     print(zone_summary.round(2))  # Print summary table. (اطْبَعْ جَدْوَلَ الْمُلَخَّصِ.)
     plot_earthquake_map(quakes_df, show_plates=True)  # Draw the interactive map with plate boundaries. (ارْسُمِ الْخَرِيطَةَ التَّفَاعُلِيَّةَ مَعَ حُدُودِ الصَّفَائِحِ.)
