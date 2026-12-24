@@ -1,0 +1,51 @@
+name: Global Population Pulse  # Workflow title shown in the GitHub Actions tab (عُنْوَانُ مَسَارِ العَمَلِ اللِّي بِيِظْهَرْ فِي تَبْوِيبِ GitHub Actions)
+
+on:  # Define events that trigger this workflow (حَدِّدِ الأَحْدَاثَ اللِّي بِتْشَغِّلْ مَسَارَ العَمَلِ)
+  schedule:  # Run automatically on a clock schedule (شَغِّلْهُ لِوَحْدِهِ حَسَبَ جَدْوَلٍ زَمَنِيٍّ)
+    - cron: "0 6 * * 1"  # Every Monday at 06:00 UTC (كُلَّ يَوْمِ إِثْنَيْنَ السَّاعَةَ السَّادِسَةَ صَبَاحًا بِتَوْقِيتِ UTC)
+  workflow_dispatch: {}  # Allow manual Run workflow button in GitHub (اسْمَحْ بِزِرِّ التَّشْغِيلِ اليَدَوِيِّ مِنْ صَفْحَةِ GitHub)
+  push:  # Trigger checks whenever code is pushed (شَغِّلِ الِاخْتِبَارَاتِ كُلَّ مَا تِرْفَعْ كُودًا)
+    branches: [main]  # Only watch pushes to the main branch (رَاقِبْ فَرْعَ main بَسْ)
+  pull_request:  # Trigger checks on pull requests to main (شَغِّلِ الِاخْتِبَارَاتِ عَلَى طَلَبَاتِ الدَّمْجِ لِفَرْعِ main)
+    branches: [main]  # Target branch for PR checks (الفَرْعُ المُسْتَهْدَفُ لِاخْتِبَارَاتِ طَلَبَاتِ الدَّمْجِ)
+
+permissions:  # Least-privilege permissions for this workflow (صَلَاحِيَّاتٌ مَحْدُودَةٌ عَلَى قَدِّ الحَاجَةِ بَسْ)
+  contents: write  # Needed only so scheduled runs can commit updated reports (مَطْلُوبَةٌ بَسْ عَشَانِ التَّشْغِيلُ المَجْدُولُ يِرْفَعِ التَّقَارِيرَ الجَدِيدَةَ)
+
+jobs:  # List of jobs that execute on GitHub-hosted runners (قَائِمَةُ المَهَامِّ اللِّي هَتِشْتَغِلْ عَلَى خَوَادِمِ GitHub)
+  test:  # Job 1: run unit tests on every change (المُهِمَّةُ الأُولَى: تَشْغِيلُ الِاخْتِبَارَاتِ مَعَ كُلِّ تَغْيِيرٍ)
+    runs-on: ubuntu-latest  # Use the latest Ubuntu Linux runner (اسْتَخْدِمْ أَحْدَثَ جِهَازِ أُوبُونْتُو لِينُكْسٍ)
+    defaults:  # Default settings for shell commands in this job (إِعْدَادَاتٌ افْتِرَاضِيَّةٌ لِأَوَامِرِ التِّيرْمِنَالْ فِي هَذِهِ المُهِمَّةِ)
+      run:  # Shell execution defaults (إِعْدَادَاتُ تَشْغِيلِ الأَوَامِرِ)
+        working-directory: EN/Population_Monitor  # Run commands inside the project subfolder (شَغِّلِ الأَوَامِرَ دَاخِلَ فُولْدَرِ المَشْرُوعِ)
+    steps:  # Ordered actions inside the test job (خُطُوَاتٌ مُرَتَّبَةٌ جُوَّا مُهِمَّةِ الِاخْتِبَارِ)
+      - name: Checkout repository  # Download repo code onto the runner (هَاتْ كُودَ المَشْرُوعِ عَلَى جِهَازِ التَّشْغِيلِ)
+        uses: actions/checkout@v4  # Official GitHub checkout action (أَدَاةُ GitHub الرَّسْمِيَّةُ لِسَحْبِ المُسْتَوْدَعِ)
+
+      - name: Set up Python  # Install a pinned Python runtime (ثَبِّتْ نُسْخَةَ بَايْثُون مُحَدَّدَةً)
+        uses: actions/setup-python@v5  # Official Python setup action (أَدَاةُ GitHub الرَّسْمِيَّةُ لِتَجْهِيزِ بَايْثُون)
+        with:  # Configuration inputs for setup-python (إِعْدَادَاتُ تَثْبِيتِ بَايْثُون)
+          python-version: "3.12"  # Match modern Python 3.12 features (اسْتَخْدِمْ نُسْخَةَ بَايْثُون 3.12)
+          cache: "pip"  # Cache pip wheels between runs (احْفَظْ مَكْتَبَاتِ pip مُؤَقَّتًا لِتَسْرِيعِ المَرَّاتِ الجَايَّةِ)
+
+      - name: Install dependencies  # Install runtime and test packages (ثَبِّتْ مَكْتَبَاتِ التَّشْغِيلِ وَالِاخْتِبَارِ)
+        run: python -m pip install --upgrade pip && pip install requests pandas matplotlib pytest  # Install required libraries (ثَبِّتْ requests وَpandas وَmatplotlib وَpytest)
+
+      - name: Run pytest  # Execute unit test suite (شَغِّلْ مَجْمُوعَةَ اخْتِبَارَاتِ pytest)
+        run: pytest -q  # Run tests quietly and fail on any error (شَغِّلِ الِاخْتِبَارَاتِ بِشَكْلٍ مُخْتَصَرٍ وَأَوْقِفْ لَوْ فِيهِ خَطَأٌ)
+
+  refresh-report:  # Job 2: fetch fresh data and update charts on schedule (المُهِمَّةُ الثَّانِيَةُ: جَلْبُ بَيَانَاتٍ جَدِيدَةٍ وَتَحْدِيثُ الرُّسُومِ)
+    needs: test  # Wait until unit tests pass first (اِسْتَنَّى لَحَدِّ مَا الِاخْتِبَارَاتُ تِنْجَحُ الأَوَّلَ)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'  # Skip auto-commit on PRs/pushes (مَا تِرْفَعْشِ تَقَارِيرَ عَلَى كُلِّ push أَوْ PR)
+    runs-on: ubuntu-latest  # Run on Ubuntu Linux (شَغِّلْ عَلَى أُوبُونْتُو لِينُكْسٍ)
+    defaults:  # Default settings for shell commands in this job (إِعْدَادَاتٌ افْتِرَاضِيَّةٌ لِأَوَامِرِ التِّيرْمِنَالْ فِي هَذِهِ المُهِمَّةِ)
+      run:  # Shell execution defaults (إِعْدَادَاتُ تَشْغِيلِ الأَوَامِرِ)
+        working-directory: EN/Population_Monitor  # Run commands inside the project subfolder (شَغِّلِ الأَوَامِرَ دَاخِلَ فُولْدَرِ المَشْرُوعِ)
+    steps:  # Ordered steps for refreshing and committing outputs (خُطُوَاتُ تَحْدِيثِ البَيَانَاتِ وَرَفْعِهَا)
+      - name: Checkout repository  # Pull latest repository state (اسْحَبْ آخِرَ نُسْخَةٍ مِنَ المُسْتَوْدَعِ)
+        uses: actions/checkout@v4  # Official checkout action (أَدَاةُ سَحْبِ المُسْتَوْدَعِ)
+
+      - name: Set up Python  # Install Python 3.12 with pip cache (ثَبِّتْ بَايْثُون 3.12 مَعَ كَاشِ pip)
+        uses: actions/setup-python@v5  # Official Python setup action (أَدَاةُ تَجْهِيزِ بَايْثُون)
+        with:  # Setup parameters (مُدْخَلَاتُ التَّثْبِيتِ)
+          python-version: "3.12"  # Target Python version (نُسْخَةُ بَايْثُون المَ
