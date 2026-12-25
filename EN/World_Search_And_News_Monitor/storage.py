@@ -1,0 +1,63 @@
+import hashlib  # Built-in hashing tools; turns text into a fixed fingerprint (أَدَوَاتُ تَشْفِيرٍ مُدْمَجَةٌ؛ تُحَوِّلُ النَّصَّ إِلَى بَصْمَةٍ ثَابِتَةٍ)
+import sqlite3  # Built-in local database engine that stores tables in one file (مُحَرِّكُ قَاعِدَةِ بَيَانَاتٍ مَحَلِّيَّةٍ يَحْفَظُ الجَدَاوِلَ فِي مِلَفٍّ وَاحِدٍ)
+from datetime import datetime, timezone  # Tools to grab the current UTC timestamp (أَدَوَاتٌ لِجَلْبِ التَّوْقِيتِ العَالَمِيِّ الحَالِيِّ)
+from pathlib import Path  # Clean object-oriented file paths instead of raw strings (مَسَارَاتُ مِلَفَّاتٍ نَظِيفَةٌ بَدَلَ النُّصُوصِ الخَامِ)
+
+from monitor import FEED_URL, fetch_headlines  # Imports our Stage 1 constant and headline fetcher function (تَسْتَوْرِدُ ثَابِتَ الرَّابِطِ وَدَالَّةَ جَلْبِ العَنَاوِينِ مِنَ المَرْحَلَةِ الأُولَى)
+
+
+def make_fingerprint(title: str, link: str) -> str:  # Defines a helper that builds a unique ID for each article (تُعَرِّفُ دَالَّةً مُسَاعِدَةً تَبْنِي مُعَرِّفًا فَرِيدًا لِكُلِّ مَقَالٍ)
+    normalized = f"{title.strip().lower()}|{link.strip()}"  # Lowercases/trims title and joins with link so tiny casing edits don't duplicate (تُوَحِّدُ حُرُوفَ العُنْوَانِ وَتَرْبِطُهُ بِالرَّابِطِ لِمَنْعِ التِّكْرَارِ البَسِيطِ)
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()  # Encodes text to UTF-8 bytes and returns a 64-char SHA-256 hex digest (تُحَوِّلُ النَّصَّ إِلَى بَايْتَاتٍ وَتُرْجِعُ بَصْمَةً سُدَاسِيَّةَ عَشَرِيَّةً)
+
+
+def init_db(db_path: Path) -> sqlite3.Connection:  # Creates the DB file/table if missing and returns an open connection (تُنْشِئُ قَاعِدَةَ البَيَانَاتِ وَالجَدْوَلَ إِنْ لَمْ يَكُونَا مَوْجُودَيْنِ)
+    conn = sqlite3.connect(db_path)  # Opens (or creates) the SQLite file on disk (تَفْتَحُ مَلَفَّ قَاعِدَةِ البَيَانَاتِ أَوْ تُنْشِئُهُ عَلَى القُرْصِ)
+    conn.execute(  # Runs a SQL statement directly on the database connection (تُنَفِّذُ أَمْرَ SQL مُبَاشَرَةً عَلَى الِاتِّصَالِ)
+        """
+        CREATE TABLE IF NOT EXISTS seen_items (
+            fingerprint TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            link TEXT NOT NULL,
+            first_seen_utc TEXT NOT NULL
+        )
+        """  # Multi-line SQL creating a table where `fingerprint` cannot repeat (نَصُّ SQL يُنْشِئُ جَدْوَلًا يَمْنَعُ تَكْرَارَ البَصْمَةِ)
+    )  # Closes conn.execute(...) (تُغْلِقُ أَمْرَ التَّنْفِيذِ)
+    conn.commit()  # Saves the table creation permanently to disk (تَحْفَظُ إِنْشَاءَ الجَدْوَلِ نِهَائِيًّا عَلَى القُرْصِ)
+    return conn  # Hands the open connection back to the caller (تُرْجِعُ الِاتِّصَالَ المَفْتُوحَ إِلَى مَنِ اسْتَدْعَاهَا)
+
+
+def record_new_items(conn: sqlite3.Connection, items: list[tuple[str, str]]) -> list[tuple[str, str]]:  # Inserts items and returns ONLY the ones never seen before (تُدْخِلُ العَنَاصِرَ وَتُرْجِعُ الجَدِيدَةَ فَقَطْ)
+    new_items: list[tuple[str, str]] = []  # Accumulator list for fresh headlines from this run (قَائِمَةٌ لِتَجْمِيعِ العَنَاصِرِ الجَدِيدَةِ فِي هَذَا التَّشْغِيلِ)
+    seen_at = datetime.now(timezone.utc).isoformat()  # Captures current UTC time as an ISO-8601 string (تَلْتَقِطُ وَقْتَ UTC الحَالِيَّ كَنَصٍّ قِيَاسِيٍّ)
+
+    with conn:  # Context manager: auto-commits on success, rolls back if an error happens (مُدِيرُ سِيَاقٍ يَحْفَظُ عِنْدَ النَّجَاحِ وَيَتْرَاجَعُ عِنْدَ الخَطَأِ)
+        for title, link in items:  # Loops through every (title, link) pair fetched from RSS (تَدُورُ عَلَى كُلِّ زَوْجِ عُنْوَانٍ وَرَابِطٍ جَلَبْنَاهُ)
+            fp = make_fingerprint(title, link)  # Computes this article's unique fingerprint (تَحْسِبُ البَصْمَةَ الفَرِيدَةَ لِهَذَا المَقَالِ)
+            cursor = conn.execute(  # Executes parameterized insert; `?` placeholders prevent SQL injection (تُنَفِّذُ إِدْخَالًا آمِنًا بِعَلَامَاتِ الِاسْتِفْهَامِ لِمَنْعِ الحَقْنِ)
+                """
+                INSERT OR IGNORE INTO seen_items (fingerprint, title, link, first_seen_utc)
+                VALUES (?, ?, ?, ?)
+                """,  # Skips insert if fingerprint already exists instead of crashing (تَتَجَاهَلُ الإِدْخَالَ إِذَا كَانَتِ البَصْمَةُ مَوْجُودَةً)
+                (fp, title, link, seen_at),  # Tuple of values bound safely to the four `?` slots (صَفٌّ ثُنَائِيٌّ يُرْبَطُ بِأَمَانٍ مَعَ عَلَامَاتِ الِاسْتِفْهَامِ)
+            )  # Closes cursor assignment (تُغْلِقُ إِسْنَادَ المُؤَشِّرِ)
+            if cursor.rowcount == 1:  # True only when SQLite actually inserted a brand-new row (صَحِيحٌ فَقَطْ عِنْدَمَا يُضِيفُ SQLite صَفًّا جَدِيدًا بِالفِعْلِ)
+                new_items.append((title, link))  # Adds the newly discovered headline to our output list (تُضِيفُ العُنْوَانَ المُكْتَشَفَ حَدِيثًا إِلَى قَائِمَةِ النَّتَائِجِ)
+
+    return new_items  # Returns only the new headlines so the caller can alert on them (تُرْجِعُ العَنَاصِرَ الجَدِيدَةَ فَقَطْ لِلتَّنْبِيهِ بِهَا)
+
+
+if __name__ == "__main__":  # Runs only when executing storage.py directly (يَعْمَلُ فَقَطْ عِنْدَ تَشْغِيلِ المِلَفِّ مُبَاشَرَةً)
+    db_file = Path("pulsewatch.db")  # Points to a local SQLite database file in the current folder (يُشِيرُ إِلَى مِلَفِّ قَاعِدَةِ بَيَانَاتٍ فِي المُجَلَّدِ الحَالِيِّ)
+    conn = init_db(db_file)  # Initializes the database and table (يُهَيِّئُ قَاعِدَةَ البَيَانَاتِ وَالجَدْوَلَ)
+    try:  # Wraps main logic so we always close the DB cleanly (يُغَلِّفُ المَنْطِقَ لِإِغْلَاقِ القَاعِدَةِ بِنَظَافَةٍ دَائِمًا)
+        fetched = fetch_headlines(FEED_URL, limit=10)  # Pulls the latest 10 headlines from the RSS feed (يَسْحَبُ أَحْدَثَ 10 عَنَاوِينَ مِنَ التَّغْذِيَةِ)
+        fresh = record_new_items(conn, fetched)  # Saves unseen ones and returns just the new items (يَحْفَظُ غَيْرَ المَرْئِيَّةِ وَيُرْجِعُ الجَدِيدَةَ فَقَطْ)
+        if not fresh:  # Checks if the new-items list is empty (يَفْحَصُ هَلْ قَائِمَةُ الجَدِيدِ فَارِغَةٌ)
+            print("No new headlines since last run.")  # Friendly message when nothing changed (رِسَالَةٌ وَدُودَةٌ عِنْدَمَا لَا يَتَغَيَّرُ شَيْءٌ)
+        else:  # Runs when at least one new headline appeared (يَعْمَلُ عِنْدَ ظُهُورِ عُنْوَانٍ جَدِيدٍ عَلَى الأَقَلِّ)
+            print(f"Found {len(fresh)} new headline(s):")  # Prints how many brand-new items were detected (يَطْبَعُ عَدَدَ العَنَاصِرِ الجَدِيدَةِ المُكْتَشَفَةِ)
+            for idx, (title, link) in enumerate(fresh, start=1):  # Enumerates only the fresh items starting at 1 (يُرَقِّمُ العَنَاصِرَ الجَدِيدَةَ فَقَطْ بَدْءًا مِنْ 1)
+                print(f"  {idx}. {title}\n     {link}")  # Prints each new title indented with its URL (يَطْبَعُ كُلَّ عُنْوَانٍ جَدِيدٍ وَرَابِطَهُ بِإِزَاحَةٍ)
+    finally:  # Always executes even if an exception occurred above (يُنَفَّذُ دَائِمًا حَتَّى لَوْ حَدَثَ خَطَأٌ بِالأَعْلَى)
+        conn.close()  # Closes the SQLite file handle to prevent locks (يُغْلِقُ مَقْبِضَ المِلَفِّ لِمَنْعِ قُفْلِ قَاعِدَةِ البَيَانَاتِ)
