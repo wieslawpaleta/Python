@@ -64,4 +64,13 @@ def main() -> None:  # Runs the full fetch -> store -> filter -> report pipeline
     ]  # Closes matched list (تُغْلِقُ قَائِمَةَ المُطَابِقَاتِ)
 
     if not matched:  # True when zero new items survived filtering (صَحِيحٌ عِنْدَمَا لَا يَتَبَقَّى أَيُّ عُنْوَانٍ بَعْدَ التَّصْفِيَةِ)
-        print("No new matching headlines.")  # Prints final status line (تَطْبَعُ رِسَالَةَ النِّهَا
+        print("No new matching headlines.")  # Prints final status line (تَطْبَعُ رِسَالَةَ النِّهَايَةِ)
+        return  # Exits main() early (تَخْرُجُ مِنَ الدَّالَّةِ مُبَكِّرًا)
+
+    print(f"Found {len(matched)} new matching headline(s):")  # Prints match count (تَطْبَعُ عَدَدَ المُطَابِقَاتِ)
+    for idx, (title, link) in enumerate(matched, start=1):  # Numbers alerts starting from 1 (تُرَقِّمُ التَّنْبِيهَاتِ بَدْءًا مِنْ 1)
+        print(f"  {idx}. {title}\n     {link}")  # Prints title and URL (تَطْبَعُ العُنْوَانَ وَالرَّابِطَ)
+
+
+if __name__ == "__main__":  # Executes main() only when run directly (تُشَغِّلُ main() فَقَطْ عِنْدَ التَّشْغِيلِ المُبَاشِرِ)
+    main()  # Starts CLI (تَبْدَأُ تَشْغِيلَ الأَدَاةِ)
