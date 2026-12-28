@@ -1,18 +1,37 @@
 # File: data.py (هَذَا الْمِلَفُّ اسْمُهُ data.py وَهُوَ لِتَجْهِيزِ الْبَيَانَاتِ)
+import csv 
 import torch  # Imports PyTorch, the main library we use for tensors and neural networks (يَسْتَوْرِدُ مَكْتَبَةَ بَايْتُورْش لِلْمَصْفُوفَاتِ وَالشَّبَكَاتِ الْعَصَبِيَّةِ)
+from torch.utils.data import Dataset, DataLoader, random_split
 
+FEATURE_COLS = ["distance_km", "weather_risk", "port_congestion", "speed_knots"]
+TARGET_COL = "delay_hours"
 
-def make_shipping_data(num_samples: int = 500):  # Defines a function that creates fake shipping rows (يُعَرِّفُ دَالَّةً تَصْنَعُ بَيَانَاتِ شَحْنٍ تَجْرِيبِيَّةً)
-    torch.manual_seed(42)  # Locks the random number generator so you get the same numbers every run (يُثَبِّتُ الْعَشْوَائِيَّةَ لِتَظْهَرَ نَفْسُ الْأَرْقَامِ كُلَّ مَرَّةٍ)
+class ShippingCSVDataset(Dataset):
+    def __init__(self, csv_path: str):
+        with open(csv_path, mode="r", newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                x_vals = [float(row[col]) for col in FEATURE_COLS]
+                y_val = float(row[TARGET_COL])
+                rows_x.append(x_vals)
+                rows_y.append([y_val])
 
-    # Creates 500 rows x 4 features: [distance_norm, weather_risk, port_congestion, speed_ratio] (يَصْنَعُ جَدْوَلًا مِنْ ٥٠٠ صَفٍّ وَ٤ صِفَاتٍ لِكُلِّ رِحْلَةٍ)
-    features = torch.rand(num_samples, 4)  # torch.rand() fills a tensor with random numbers between 0 and 1 (دَالَّةُ rand تَمْلَأُ الْمَصْفُوفَةَ بِأَرْقَامٍ عَشْوَائِيَّةٍ بَيْنَ ٠ وَ١)
+            self.x = torch.tensor(rows_x, dtype=torch.float32)
+            self.y = torch.tensor(rows_y, dtype=torch.float32)
 
-    # Computes a simple rule for target delay hours using matrix-style math (يَحْسُبُ سَاعَاتِ التَّأْخِيرِ الْمُسْتَهْدَفَةَ بِمُعَادَلَةٍ بَسِيطَةٍ)
-    weights = torch.tensor([[12.0], [18.0], [10.0], [-6.0]])  # torch.tensor() wraps Python lists into a PyTorch tensor (تُحَوِّلُ الْقَائِمَةَ إِلَى مَصْفُوفَةِ بَايْتُورْش)
-    delay_hours = features @ weights + torch.randn(num_samples, 1) * 2.0  # @ multiplies matrices; torch.randn() adds realistic noise (عَلَامَةُ @ تَضْرِبُ الْمَصْفُوفَاتِ وَrandn تُضِيفُ ضَجِيجًا وَاقِعِيًّا)
+            self.mean = self.x.mean(dim=0, keepdim=True)
+            self.std = self.x.std(dim=0, keepdim=True).clamp(min=1e-6)
+            self.x = (self.x - self.mean) / self.std
 
-    split = int(num_samples * 0.8)  # int() chops off decimals so we can slice at 80% (تُحَوِّلُ الرَّقْمَ إِلَى صَحِيحٍ لِتَقْسِيمِ الْبَيَانَاتِ بِنِسْبَةِ ٨٠٪)
-    x_train, x_test = features[:split], features[split:]  # Slices the first 80% for training and the rest for testing (تَقْطَعُ أَوَّلَ ٨٠٪ لِلتَّدْرِيبِ وَالْبَاقِيَ لِلِاخْتِبَارِ)
-    y_train, y_test = delay_hours[:split], delay_hours[split:]  # Same split for the target delay answers (نَفْسُ التَّقْسِيمِ لِقِيَمِ التَّأْخِيرِ الْمَطْلُوبَةِ)
-    return x_train, y_train, x_test, y_test  # Hands all four tensors back to whoever called this function (تُرْجِعُ الْأَرْبَعَ مَصْفُوفَاتٍ لِمَنِ اسْتَدْعَى الدَّالَّةَ)
+        def __len__(self):
+            return self.x.shape[0]
+
+        def __getitem__(self, idx: int):
+            return self.x[idx], self.y[idx]
+
+    def get_dataloaders(csv_path: str = "shipmetns.csv", batch_size: int = 32, train_ratio: float = 0.8):
+        dataset = ShippingCSVDataset(csv_path) 
+        train_size = int(len(dataset) * train_ratio)
+        test_size = len(dataset) - train_size
+
+-
