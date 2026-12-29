@@ -1,1 +1,4 @@
-distance_km, weather_risk, port_congestion, speed_knots, delay_hours
+distance_km,weather_risk,port_congestion,speed_knots,delay_hours
+1200,0.2,0.3,18.0,4.5
+8500,0.8,0.9,13.5,27.2
+3400,0.5,0.4,16.0,11.0

@@ -1,19 +1,26 @@
-# File: predict.py (هَذَا الْمِلَفُّ اسْمُهُ predict.py وَهُوَ لِلتَّنَبُّؤِ بِرِحْلَةٍ جَدِيدَةٍ)
-import torch  # Imports PyTorch for loading weights and building sample tensors (يَسْتَوْرِدُ بَايْتُورْش لِتَحْمِيلِ الْأَوْزَانِ وَبِنَاءِ مُدْخَلٍ جَدِيدٍ)
-from model import DelayPredictor  # Imports the model architecture so weights have a matching skeleton (يَسْتَوْرِدُ هَيْكَلَ النَّمُوذَجِ لِتَطَابُقِ الْأَوْزَانِ)
+# File: predict.py (هَذَا الْمِلَفُّ اسْمُهُ predict.py وَهُوَ لِلتَّنَبُّؤِ بِرِحْلَةٍ جَدِيدَةٍ بِنَفْسِ مِقْيَاسِ التَّدْرِيبِ)
+import torch  # Imports PyTorch to load saved files and do math (يَسْتَوْرِدُ بَايْتُورْش لِتَحْمِيلِ الْمِلَفِّ الْمَحْفُوظِ وَالْعَمَلِيَّاتِ)
+from model import DelayPredictor  # Imports our neural network skeleton from model.py (يَسْتَوْرِدُ هَيْكَلَ الشَّبَكَةِ الْعَصَبِيَّةِ مِنْ model.py)
 
 
-def predict_delay(distance_norm: float, weather_risk: float, port_congestion: float, speed_ratio: float):  # Defines prediction helper (يُعَرِّفُ دَالَّةً لِتَوَقُّعِ التَّأْخِيرِ)
-    model = DelayPredictor(in_features=4)  # Creates the architecture before loading saved numbers (يُبْنِي هَيْكَلَ النَّمُوذَجِ قَبْلَ تَحْمِيلِ الْأَرْقَامِ الْمَحْفُوظَةِ)
-    state = torch.load("delay_model.pt", weights_only=True)  # Safely loads only tensor weights from disk (يُحَمِّلُ الْأَوْزَانَ فَقَطْ بِأَمَانٍ مِنَ الْمِلَفِّ)
-    model.load_state_dict(state)  # Puts the saved weights back into the model layers (يُرَكِّبُ الْأَوْزَانَ الْمَحْفُوظَةَ دَاخِلَ طَبَقَاتِ النَّمُوذَجِ)
-    model.eval()  # Switches layers like dropout/batchnorm into inference mode (يُحَوِّلُ النَّمُوذَجَ إِلَى وَضْعِ التَّنَبُّؤِ بَدَلَ التَّدْرِيبِ)
+def predict_delay(distance_km: float, weather_risk: float, port_congestion: float, speed_knots: float):  # Defines the prediction function with raw units (يُعَرِّفُ دَالَّةَ التَّنَبُّؤِ بِالْوَحَدَاتِ الْحَقِيقِيَّةِ)
+    checkpoint = torch.load("delay_model.pt", weights_only=True)  # Loads the dictionary we saved in train.py safely (يُحَمِّلُ الْقَامُوسَ الَّذِي حَفِظْنَاهُ فِي train.py بِأَمَانٍ)
 
-    sample = torch.tensor([[distance_norm, weather_risk, port_congestion, speed_ratio]])  # Wraps 1 shipment into a (1, 4) batch tensor (يَضَعُ رِحْلَةً وَاحِدَةً فِي مَصْفُوفَةِ دُفْعَةٍ بِشَكْلِ (١، ٤))
-    with torch.no_grad():  # Skips autograd overhead during prediction (يَتَجَاهَلُ حِسَابَ الْمُشْتَقَّاتِ أَثْنَاءَ التَّنَبُّؤِ)
-        hours = model(sample).item()  # Runs the model and extracts the predicted hours as a float (يُشَغِّلُ النَّمُوذَجَ وَيَسْتَخْرِجُ السَّاعَاتِ كَرَقْمٍ عَشْرِيٍّ)
-    return hours  # Returns the predicted delay in hours (يُرْجِعُ التَّأْخِيرَ الْمُتَوَقَّعَ بِالسَّاعَاتِ)
+    model = DelayPredictor(in_features=4)  # Builds an empty model with 4 inputs (يَبْنِي نَمُوذَجًا فَارِغًا بِأَرْبَعَةِ مُدْخَلَاتٍ)
+    model.load_state_dict(checkpoint["model"])  # Pastes the trained weights back into the model (يُرَكِّبُ الْأَوْزَانَ الْمُتَعَلَّمَةَ دَاخِلَ النَّمُوذَجِ)
+    model.eval()  # Switches off training-only modes like dropout (يُحَوِّلُ النَّمُوذَجَ إِلَى وَضْعِ التَّنَبُّؤِ فَقَطْ)
+
+    mean = checkpoint["mean"]  # Grabs the column averages from training time (يَسْحَبُ مُتَوَسِّطَاتِ الْأَعْمِدَةِ مِنْ وَقْتِ التَّدْرِيبِ)
+    std = checkpoint["std"]  # Grabs the column spreads (std) from training time (يَسْحَبُ انْحِرَافَاتِ الْأَعْمِدَةِ مِنْ وَقْتِ التَّدْرِيبِ)
+
+    raw_sample = torch.tensor([[distance_km, weather_risk, port_congestion, speed_knots]], dtype=torch.float32)  # Wraps 1 shipment into a (1, 4) float tensor (يَضَعُ رِحْلَةً وَاحِدَةً فِي مَصْفُوفَةِ بَايْتُورْش)
+    norm_sample = (raw_sample - mean) / std  # Applies the exact same normalization formula as data.py (يُطَبِّقُ نَفْسَ مُعَادَلَةِ التَّطْبِيعِ الَّتِي فِي data.py)
+
+    with torch.no_grad():  # Turns off gradient tracking so prediction is faster and lighter (يُوقِفُ حِسَابَ الْمُشْتَقَّاتِ لِتَسْرِيعِ التَّنَبُّؤِ)
+        pred_hours = model(norm_sample).item()  # Runs the normalized input through the model and grabs 1 float (يُدْخِلُ الْبَيَانَاتِ الْمُطَبَّعَةَ وَيَسْتَخْرِجُ رَقْمَ السَّاعَاتِ)
+    return pred_hours  # Returns the predicted delay in hours (يُرْجِعُ التَّأْخِيرَ الْمُتَوَقَّعَ بِالسَّاعَاتِ)
 
 
-if __name__ == "__main__":  # Runs a demo route when executing predict.py directly (يُشَغِّلُ مِثَالًا تَجْرِيبِيًّا عِنْدَ تَشْغِيلِ الْمِلَفِّ مُبَاشَرَةً)
-    print(f"Predicted delay (hours): {predict_delay(0.8, 0.7, 0.6, 0.5):.2f}")  # Prints predicted delay for a stormy, congested route (يَطْبَعُ التَّأْخِيرَ الْمُتَوَقَّعَ لِمَسَارٍ عَاصِفٍ وَمُزْدَحِمٍ)
+if __name__ == "__main__":  # Runs a test prediction only if you run predict.py directly (يُشَغِّلُ تَجْرِبَةً فَقَطْ إِذَا شَغَّلْتَ predict.py مُبَاشَرَةً)
+    hours = predict_delay(8500.0, 0.75, 0.8, 13.5)  # Calls the function with a long, stormy, congested voyage (يَسْتَدْعِي الدَّالَّةَ لِرِحْلَةٍ طَوِيلَةٍ وَعَاصِفَةٍ وَمُزْدَحِمَةٍ)
+    print(f"Predicted delay: {hours:.2f} hours")  # Prints the answer rounded to 2 decimal places (يَطْبَعُ النَّتِيجَةَ مُقَرَّبَةً لِرَقْمَيْنِ عَشْرِيَّيْنِ)
