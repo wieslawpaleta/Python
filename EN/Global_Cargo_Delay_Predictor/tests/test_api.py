@@ -1,0 +1,50 @@
+# File: tests/test_api.py (هَذَا الْمِلَفُّ اسْمُهُ test_api.py وَهُوَ لِاخْتِبَارِ خَادِمِ فَاسْتْ أَي بِ آي تِلْقَائِيًّا)
+from pathlib import Path  # Imports Path to check whether delay_model.pt exists before testing (يَسْتَوْرِدُ Path لِلتَّحَقُّقِ مِنْ وُجُودِ مِلَفِّ النَّمُوذَجِ قَبْلَ الِاخْتِبَارِ)
+import sys  # Imports sys to adjust Python's module search path (يَسْتَوْرِدُ sys لِتَعْدِيلِ مَسَارِ بَحْثِ بَايْثُون عَنِ الْمِلَفَّاتِ)
+from fastapi.testclient import TestClient  # Imports FastAPI's fake HTTP client for testing without a live server (يَسْتَوْرِدُ عَمِيلَ اخْتِبَارٍ يَحَاكِي طَلَبَاتِ HTTP بِدُونِ خَادِمٍ حَيٍّ)
+import pytest  # Imports pytest so we can use marks like skipif and assertions (يَسْتَوْرِدُ pytest لِكِتَابَةِ الِاخْتِبَارَاتِ وَالتَّحَقُّقِ مِنَ النَّتَائِجِ)
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent  # Goes up from tests/ to Global_Cargo_Delay_Predictor/ (يَصْعَدُ مِنْ مُجَلَّدِ tests إِلَى مُجَلَّدِ الْمَشْرُوعِ الرَّئِيسِيِّ)
+if str(PROJECT_ROOT) not in sys.path:  # Prevents ModuleNotFoundError when importing api and model (يَمْنَعُ خَطَأَ عَدَمِ الْعُثُورِ عَلَى api وَmodel)
+    sys.path.insert(0, str(PROJECT_ROOT))  # Adds the project folder to the front of sys.path (يُضِيفُ مُجَلَّدَ الْمَشْرُوعِ فِي بِدَايَةِ مَسَارِ الِاسْتِيرَادِ)
+
+from api import app  # Imports the FastAPI app instance from api.py (يَسْتَوْرِدُ تَطْبِيقَ فَاسْتْ أَي بِ آي مِنْ مِلَفِّ api.py)
+
+MODEL_PATH = PROJECT_ROOT / "delay_model.pt"  # Full path to the trained PyTorch checkpoint (الْمَسَارُ الْكَامِلُ لِمِلَفِّ الْأَوْزَانِ الْمُدَرَّبَةِ)
+
+
+@pytest.mark.skipif(not MODEL_PATH.exists(), reason="Run train.py first to generate delay_model.pt")  # Skips cleanly if checkpoint is missing (يَتَجَاوَزُ الِاخْتِبَارَ إِذَا لَمْ يَكُنِ الْمِلَفُّ مَوْجُودًا)
+def test_health_and_predict_valid_shipment():  # Tests both /health and a normal /predict request (يَخْتَبِرُ فَحْصَ الصِّحَّةِ وَتَوَقُّعَ رِحْلَةٍ صَحِيحَةٍ)
+    with TestClient(app) as client:  # Enters `with` so FastAPI runs lifespan and loads delay_model.pt (يُشَغِّلُ دَوْرَةَ حَيَاةِ التَّطْبِيقِ لِتَحْمِيلِ النَّمُوذَجِ)
+        health_res = client.get("/health")  # Sends a simulated GET /health request (يُرْسِلُ طَلَبَ GET تَجْرِيبِيًّا إِلَى health/)
+        assert health_res.status_code == 200  # Checks HTTP 200 OK (يَتَأَكَّدُ أَنَّ رَمْزَ الِاسْتِجَابَةِ ٢٠٠)
+        assert health_res.json() == {"status": "ok", "model_loaded": True}  # Checks exact JSON payload (يَتَأَكَّدُ مِنْ تَطَابُقِ نَصِّ JSON)
+
+        payload = {  # Builds a realistic shipment JSON body (يُجَهِّزُ بَيَانَاتِ رِحْلَةٍ وَاقِعِيَّةٍ)
+            "origin_port": "SGSIN",  # Known port code (رَمْزُ مِينَاءِ انْطِلَاقٍ مَعْرُوفٍ)
+            "dest_port": "NLRTM",  # Known port code (رَمْزُ مِينَاءِ وُصُولٍ مَعْرُوفٍ)
+            "distance_km": 15200.0,  # Positive distance (مَسَافَةٌ مُوجَبَةٌ)
+            "weather_risk": 0.7,  # Within [0, 1] (ضِمْنَ الْمَجَالِ [٠، ١])
+            "port_congestion": 0.85,  # Within [0, 1] (ضِمْنَ الْمَجَالِ [٠، ١])
+            "speed_knots": 14.0,  # Positive speed (سُرْعَةٌ مُوجَبَةٌ)
+        }  # Closes payload dict (يُغْلِقُ قَامُوسَ الْبَيَانَاتِ)
+        res = client.post("/predict", json=payload)  # Sends a simulated POST /predict request with JSON (يُرْسِلُ طَلَبَ POST مَعَ بَيَانَاتِ JSON)
+
+        assert res.status_code == 200  # Ensures request succeeded (يَتَأَكَّدُ مِنْ نَجَاحِ الطَّلَبِ)
+        data = res.json()  # Parses response JSON into a Python dict (يُحَوِّلُ اسْتِجَابَةَ JSON إِلَى قَامُوسٍ)
+        assert "predicted_delay_hours" in data  # Confirms expected key exists (يَتَأَكَّدُ مِنْ وُجُودِ مِفْتَاحِ التَّأْخِيرِ)
+        assert isinstance(data["predicted_delay_hours"], (int, float))  # Confirms output is numeric (يَتَأَكَّدُ أَنَّ النَّتِيجَةَ رَقْمٌ)
+
+
+def test_predict_rejects_invalid_weather_risk():  # Tests Pydantic validation without needing a trained model (يَخْتَبِرُ رَفْضَ الْقِيَمِ غَيْرِ الصَّالِحَةِ دُونَ الْحَاجَةِ لِلنَّمُوذَجِ)
+    client = TestClient(app)  # Creates client without entering lifespan since validation runs before model code (يُنْشِئُ عَمِيلًا لِفَحْصِ التَّحَقُّقِ مِنَ الْمُدْخَلَاتِ)
+    bad_payload = {  # weather_risk=1.5 violates le=1.0 in ShipmentRequest (قِيمَةُ خَطَرِ الطَّقْسِ ١.٥ تُخَالِفُ الْحَدَّ الْأَقْصَى ١.٠)
+        "origin_port": "SGSIN",  # Valid port (مِينَاءٌ صَالِحٌ)
+        "dest_port": "NLRTM",  # Valid port (مِينَاءٌ صَالِحٌ)
+        "distance_km": 15200.0,  # Valid distance (مَسَافَةٌ صَالِحَةٌ)
+        "weather_risk": 1.5,  # Invalid value on purpose (قِيمَةٌ خَاطِئَةٌ عَمْدًا)
+        "port_congestion": 0.5,  # Valid congestion (ازْدِحَامٌ صَالِحٌ)
+        "speed_knots": 14.0,  # Valid speed (سُرْعَةٌ صَالِحَةٌ)
+    }  # Closes invalid payload (يُغْلِقُ قَامُوسَ الْبَيَانَاتِ الْخَاطِئَةِ)
+    res = client.post("/predict", json=bad_payload)  # Sends invalid JSON (يُرْسِلُ بَيَانَاتٍ خَاطِئَةً)
+    assert res.status_code == 422  # FastAPI returns 422 Unprocessable Entity on schema errors (يَتَأَكَّدُ مِنْ رُجُوعِ رَمْزِ ٤٢٢ لِخَطَأِ التَّحَقُّقِ)
